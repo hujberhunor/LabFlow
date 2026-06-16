@@ -89,3 +89,58 @@ Ez még nem diagnosztikai vagy terápiás modell, csak auditálható adat-elők�
 ## Megjegyzések
 
 Az első verzió OCR nélkül dolgozik, ezért szkennelt PDF-ekhez később lokális OCR réteg szükséges. A parser szándékosan óvatos: ha egy ismert vizsgálatnevet lát, de az érték nem parse-olható megbízhatóan, a sort `review.csv` fájlba teszi.
+
+## ToDO
+Most jó helyen állunk.
+
+A repo tiszta, vagyis nincs lógó módosítás. A legutóbbi commit:
+
+`0cdb2ae Expand lab panels and add model dataset export`
+
+A lokális outputok megvannak, GitHubra nem mennek fel. Jelenleg:
+
+- `output/labs_clean.csv`: 394 laborrekord
+- `output/medications.csv`: 60 gyógyszer sor
+- `output/model_training_dataset.csv`: 46 adat-sor a későbbi modellhez
+- `output/review.csv`: 378 átnézendő sor
+- `output/labs_interactive.html`: a fő interaktív felület
+
+A legtöbb jól kinyert adat most: TSH, FT4, FT3, vérkép elemek, májenzimek, kreatinin/karbamid/elektrolitok, glükóz, vas/transzferrin stb. Tehát már nem csak pajzsmirigy van benne.
+
+**Amit még érdemes fejleszteni**
+
+1. **Review UI**
+   Most a `review.csv` hasznos, de kényelmetlen. Csinálnék egy külön HTML/CSV audit nézetet, ahol látszik:
+   - melyik PDF-ből jött,
+   - milyen sort nem értett,
+   - milyen labor lehetett volna,
+   - mit kellene kézzel aliasolni vagy javítani.
+
+2. **Kézi korrekciós réteg**
+   Egy `input/manual_corrections.csv` nagyon hasznos lenne. Például ha egy gyógyszeradag vagy laborérték rosszul jön ki, ne a parserben kelljen hackelni, hanem legyen felülírható.
+
+3. **Gyógyszeradag-verziózás**
+   A gyógyszeres rész már működik, de érdemes lenne külön kezelni:
+   - biztosan kinyert dózis,
+   - bizonytalan dózis,
+   - kézzel validált dózis,
+   - váltott adag átlag és eredeti séma egyszerre.
+
+4. **Modellezés előtt adatminőségi dashboard**
+   Mielőtt TSH-t vagy gyógyszeradagot jósolunk, kellene egy nézet:
+   - hány nap telik el két TSH között,
+   - mennyi hiányzó adat van,
+   - melyik labornál van elég időpont,
+   - melyik időszakban nincs gyógyszeradat.
+
+5. **Első ML baseline**
+   Nem deep learninggel kezdeném. Inkább:
+   - cél: következő TSH becslése,
+   - baseline: előző TSH megtartása,
+   - utána RandomForest/XGBoost vagy sklearn HistGradientBoosting,
+   - idősoros validációval, nem random split-tel.
+
+6. **Ha megkapod olvasható formában a fájlokat**
+   Akkor csinálnék egy második importert a strukturált/olvasható formátumra, és összehasonlítanám a mostani PDF-parser outputjával. Ez nagyon jó lenne validálásra: kiderülne, hol téved most a pipeline.
+
+A következő legjobb lépés szerintem: **review/audit felület + manual corrections**. Ez adná a legtöbb pluszt, mert a modell csak akkor lesz értelmes, ha előtte az adatok javíthatók és visszakövethetők.
