@@ -5,12 +5,22 @@ from pathlib import Path
 import pandas as pd
 
 
-def make_model_training_dataset(labs_csv: Path, medications_csv: Path, output_csv: Path) -> None:
+VALID_STATUSES = {"valid", "corrected"}
+
+
+def make_model_training_dataset(
+    labs_csv: Path,
+    medications_csv: Path,
+    output_csv: Path,
+    require_validated: bool = False,
+) -> None:
     if not labs_csv.exists() or labs_csv.stat().st_size == 0:
         pd.DataFrame().to_csv(output_csv, index=False)
         return
 
     labs = pd.read_csv(labs_csv)
+    if require_validated:
+        labs = _validated_rows(labs)
     if labs.empty or "value_numeric" not in labs:
         pd.DataFrame().to_csv(output_csv, index=False)
         return
@@ -33,7 +43,7 @@ def make_model_training_dataset(labs_csv: Path, medications_csv: Path, output_cs
     dataset = daily.reset_index()
     dataset["season"] = dataset["date"].apply(_season_label)
 
-    meds = _load_medications(medications_csv)
+    meds = _load_medications(medications_csv, require_validated=require_validated)
     if not meds.empty:
         dataset = pd.merge_asof(
             dataset.sort_values("date"),
@@ -72,10 +82,19 @@ def make_model_training_dataset(labs_csv: Path, medications_csv: Path, output_cs
     dataset.to_csv(output_csv, index=False)
 
 
-def _load_medications(medications_csv: Path) -> pd.DataFrame:
+def _validated_rows(df: pd.DataFrame) -> pd.DataFrame:
+    if "validation_status" not in df:
+        return df.iloc[0:0].copy()
+    status = df["validation_status"].fillna("").astype(str).str.casefold()
+    return df[status.isin(VALID_STATUSES)].copy()
+
+
+def _load_medications(medications_csv: Path, require_validated: bool = False) -> pd.DataFrame:
     if not medications_csv.exists() or medications_csv.stat().st_size == 0:
         return pd.DataFrame()
     meds = pd.read_csv(medications_csv)
+    if require_validated:
+        meds = _validated_rows(meds)
     if meds.empty or "avg_daily_dose" not in meds:
         return pd.DataFrame()
     meds["date"] = pd.to_datetime(meds["date"], errors="coerce")

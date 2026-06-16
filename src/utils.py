@@ -49,7 +49,7 @@ class LabRecord:
 
 
 def ensure_dirs() -> None:
-    for path in ["input/pdf", "output/text", "output/plots", "config"]:
+    for path in ["input/pdf", "input/validated", "output/text", "output/plots", "config"]:
         Path(path).mkdir(parents=True, exist_ok=True)
 
 

@@ -7,8 +7,10 @@ import pandas as pd
 
 from src.detect_doc_type import detect_doc_type
 from src.extract_text import extract_all_texts
+from src.make_anonymized_exports import make_anonymized_exports
 from src.make_plot import make_interactive_plot
 from src.make_ml_dataset import make_model_training_dataset
+from src.make_validation_ui import make_validation_ui
 from src.normalize_labs import load_aliases, normalize_records
 from src.parse_medications import MEDICATION_FIELDS, parse_medications
 from src.parse_ambulatory_text import parse as parse_ambulatory
@@ -27,6 +29,7 @@ PARSERS = {
 def main() -> None:
     ensure_dirs()
     input_dir = Path("input/pdf")
+    validated_dir = Path("input/validated")
     output_dir = Path("output")
     aliases = load_aliases(Path("config/test_aliases.yml"))
 
@@ -67,10 +70,30 @@ def main() -> None:
 
     medication_df = pd.DataFrame([record.to_dict() for record in medication_records], columns=MEDICATION_FIELDS)
     medication_df.to_csv(output_dir / "medications.csv", index=False)
+
+    make_validation_ui(
+        output_dir / "labs_clean.csv",
+        output_dir / "medications.csv",
+        output_dir / "review.csv",
+        output_dir / "validation_ui.html",
+    )
+
     make_model_training_dataset(
         output_dir / "labs_clean.csv",
         output_dir / "medications.csv",
+        output_dir / "model_training_dataset_draft.csv",
+    )
+    make_model_training_dataset(
+        validated_dir / "validated_labs.csv",
+        validated_dir / "validated_medications.csv",
         output_dir / "model_training_dataset.csv",
+        require_validated=True,
+    )
+    make_anonymized_exports(
+        output_dir / "model_training_dataset.csv",
+        validated_dir / "validated_labs.csv",
+        validated_dir / "validated_medications.csv",
+        output_dir,
     )
 
     make_interactive_plot(
@@ -83,7 +106,10 @@ def main() -> None:
     print(f"Extracted lab records: {len(records)}")
     print(f"Medication rows: {len(medication_records)}")
     print(f"Review rows: {len(review)}")
-    print("Wrote output/labs_clean.csv, output/model_training_dataset.csv and output/labs_interactive.html")
+    print(
+        "Wrote output/labs_clean.csv, output/validation_ui.html, "
+        "output/model_training_dataset.csv and output/labs_interactive.html"
+    )
 
 
 def _unknown_review_rows(source_file: str, doc_type: str, text: str, aliases: dict[str, list[str]]) -> list[dict[str, str]]:
