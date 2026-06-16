@@ -1,0 +1,44 @@
+TSH:
+  - TSH
+  - sTSH
+  - Thyreoidea stimuláló hormon
+  - Thyreotrop hormon
+FT4:
+  - FT4
+  - fT4
+  - Szabad T4
+  - Free T4
+FT3:
+  - FT3
+  - fT3
+  - Szabad T3
+  - Free T3
+CRP:
+  - CRP
+  - C-reaktív protein
+  - C reaktív protein
+D_VITAMIN:
+  - D-vitamin
+  - 25-OH D-vitamin
+  - 25-hydroxy D-vitamin
+  - 25 OH D vitamin
+FERRITIN:
+  - Ferritin
+GLUCOSE:
+  - Glükóz
+  - Vércukor
+  - Glucose
+KREATININ:
+  - Kreatinin
+  - Creatinine
+ALT_GPT:
+  - ALT
+  - GPT
+  - Alanin-aminotranszferáz
+AST_GOT:
+  - AST
+  - GOT
+  - Aszpartát-aminotranszferáz
+GGT:
+  - GGT
+  - Gamma-GT

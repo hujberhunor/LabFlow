@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pandas as pd
+
+from src.detect_doc_type import detect_doc_type
+from src.extract_text import extract_all_texts
+from src.make_plot import make_interactive_plot
+from src.normalize_labs import load_aliases, normalize_records
+from src.parse_ambulatory_text import parse as parse_ambulatory
+from src.parse_modern_lab import parse as parse_modern
+from src.parse_old_table_lab import parse as parse_old_table
+from src.utils import RECORD_FIELDS, LabRecord, ensure_dirs
+
+
+PARSERS = {
+    "modern_lab": parse_modern,
+    "old_table_lab": parse_old_table,
+    "ambulatory_text": parse_ambulatory,
+}
+
+
+def main() -> None:
+    ensure_dirs()
+    input_dir = Path("input/pdf")
+    output_dir = Path("output")
+    aliases = load_aliases(Path("config/test_aliases.yml"))
+
+    texts, extraction_errors = extract_all_texts(input_dir, output_dir / "text")
+    records: list[LabRecord] = []
+    review: list[dict[str, str]] = list(extraction_errors)
+
+    if not texts:
+        review.append(
+            {
+                "source_file": "",
+                "doc_type": "",
+                "raw_line": "",
+                "note": "No PDF files found in input/pdf or all PDF files failed extraction",
+            }
+        )
+
+    for pdf_path, text in texts.items():
+        doc_type = detect_doc_type(text)
+        parser = PARSERS.get(doc_type)
+        if not parser:
+            review.extend(_unknown_review_rows(pdf_path.name, doc_type, text, aliases))
+            continue
+        parsed, parser_review = parser(text, pdf_path.name, aliases)
+        records.extend(parsed)
+        review.extend(parser_review)
+
+    raw_df = pd.DataFrame([record.to_dict() for record in records], columns=RECORD_FIELDS)
+    raw_df.to_csv(output_dir / "labs_raw.csv", index=False)
+
+    clean_df = pd.DataFrame(normalize_records(records, aliases), columns=RECORD_FIELDS)
+    clean_df.to_csv(output_dir / "labs_clean.csv", index=False)
+
+    review_df = pd.DataFrame(review, columns=["source_file", "doc_type", "raw_line", "note"])
+    review_df.to_csv(output_dir / "review.csv", index=False)
+
+    make_interactive_plot(output_dir / "labs_clean.csv", output_dir / "labs_interactive.html")
+
+    print(f"Processed PDFs: {len(texts)}")
+    print(f"Extracted lab records: {len(records)}")
+    print(f"Review rows: {len(review)}")
+    print("Wrote output/labs_clean.csv and output/labs_interactive.html")
+
+
+def _unknown_review_rows(source_file: str, doc_type: str, text: str, aliases: dict[str, list[str]]) -> list[dict[str, str]]:
+    terms = {key.casefold() for key in aliases}
+    for values in aliases.values():
+        terms.update(value.casefold() for value in values)
+
+    rows: list[dict[str, str]] = []
+    for line in text.splitlines():
+        clean = " ".join(line.split())
+        if clean and any(term in clean.casefold() for term in terms):
+            rows.append(
+                {
+                    "source_file": source_file,
+                    "doc_type": doc_type,
+                    "raw_line": clean,
+                    "note": "Unknown document type; line contains a known lab alias",
+                }
+            )
+    if not rows:
+        rows.append(
+            {
+                "source_file": source_file,
+                "doc_type": doc_type,
+                "raw_line": "",
+                "note": "Unknown document type and no known lab aliases found",
+            }
+        )
+    return rows
+
+
+if __name__ == "__main__":
+    main()
