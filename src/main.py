@@ -8,6 +8,7 @@ from src.detect_doc_type import detect_doc_type
 from src.extract_text import extract_all_texts
 from src.make_plot import make_interactive_plot
 from src.normalize_labs import load_aliases, normalize_records
+from src.parse_medications import MEDICATION_FIELDS, parse_medications
 from src.parse_ambulatory_text import parse as parse_ambulatory
 from src.parse_modern_lab import parse as parse_modern
 from src.parse_old_table_lab import parse as parse_old_table
@@ -29,6 +30,7 @@ def main() -> None:
 
     texts, extraction_errors = extract_all_texts(input_dir, output_dir / "text")
     records: list[LabRecord] = []
+    medication_records = []
     review: list[dict[str, str]] = list(extraction_errors)
 
     if not texts:
@@ -43,6 +45,7 @@ def main() -> None:
 
     for pdf_path, text in texts.items():
         doc_type = detect_doc_type(text)
+        medication_records.extend(parse_medications(text, pdf_path.name, doc_type))
         parser = PARSERS.get(doc_type)
         if not parser:
             review.extend(_unknown_review_rows(pdf_path.name, doc_type, text, aliases))
@@ -60,10 +63,18 @@ def main() -> None:
     review_df = pd.DataFrame(review, columns=["source_file", "doc_type", "raw_line", "note"])
     review_df.to_csv(output_dir / "review.csv", index=False)
 
-    make_interactive_plot(output_dir / "labs_clean.csv", output_dir / "labs_interactive.html")
+    medication_df = pd.DataFrame([record.to_dict() for record in medication_records], columns=MEDICATION_FIELDS)
+    medication_df.to_csv(output_dir / "medications.csv", index=False)
+
+    make_interactive_plot(
+        output_dir / "labs_clean.csv",
+        output_dir / "labs_interactive.html",
+        output_dir / "medications.csv",
+    )
 
     print(f"Processed PDFs: {len(texts)}")
     print(f"Extracted lab records: {len(records)}")
+    print(f"Medication rows: {len(medication_records)}")
     print(f"Review rows: {len(review)}")
     print("Wrote output/labs_clean.csv and output/labs_interactive.html")
 
