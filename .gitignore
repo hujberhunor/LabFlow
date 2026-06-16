@@ -11,6 +11,8 @@ input/pdf/*
 output/*
 !output/.gitkeep
 !output/text/
+output/text/*
 !output/text/.gitkeep
 !output/plots/
+output/plots/*
 !output/plots/.gitkeep

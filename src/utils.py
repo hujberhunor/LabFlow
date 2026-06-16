@@ -101,8 +101,8 @@ def parse_ref_range(text: str | None) -> tuple[float | None, float | None]:
 
 def find_date(text: str) -> str:
     patterns = [
-        r"\b(20\d{2})[.\-/ ](0?[1-9]|1[0-2])[.\-/ ](0?[1-9]|[12]\d|3[01])\b",
-        r"\b(0?[1-9]|[12]\d|3[01])[.\-/ ](0?[1-9]|1[0-2])[.\-/ ](20\d{2})\b",
+        r"\b(20\d{2})[.\-/ ]+(1[0-2]|0?[1-9])[.\-/ ]+(3[01]|[12]\d|0?[1-9])\b",
+        r"\b(3[01]|[12]\d|0?[1-9])[.\-/ ]+(1[0-2]|0?[1-9])[.\-/ ]+(20\d{2})\b",
     ]
     for pattern in patterns:
         match = re.search(pattern, text)
@@ -117,6 +117,41 @@ def find_date(text: str) -> str:
             return datetime(int(year), int(month), int(day)).date().isoformat()
         except ValueError:
             continue
+    month_match = re.search(
+        r"\b(20\d{2})\.?\s*"
+        r"(január|januar|február|februar|március|marcius|április|aprilis|május|majus|június|junius|julius|július|augusztus|"
+        r"szeptember|október|november|december)\s+"
+        r"(3[01]|[12]\d|0?[1-9])\.?",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if month_match:
+        months = {
+            "január": 1,
+            "januar": 1,
+            "február": 2,
+            "februar": 2,
+            "március": 3,
+            "marcius": 3,
+            "április": 4,
+            "aprilis": 4,
+            "május": 5,
+            "majus": 5,
+            "június": 6,
+            "junius": 6,
+            "julius": 7,
+            "július": 7,
+            "augusztus": 8,
+            "szeptember": 9,
+            "október": 10,
+            "november": 11,
+            "december": 12,
+        }
+        year, month_name, day = month_match.groups()
+        try:
+            return datetime(int(year), months[month_name.casefold()], int(day)).date().isoformat()
+        except ValueError:
+            return ""
     return ""
 
 
