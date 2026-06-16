@@ -42,3 +42,120 @@ AST_GOT:
 GGT:
   - GGT
   - Gamma-GT
+ALP:
+  - ALP
+  - Alkalikus foszfatáz
+  - Alkaline phosphatase
+BILIRUBIN_TOTAL:
+  - Összbilirubin
+  - O-BI
+  - Total bilirubin
+BILIRUBIN_DIRECT:
+  - Direkt bilirubin
+  - Konjugált bilirubin
+  - D-BI
+UREA:
+  - Karbamid
+  - Urea
+EGFR:
+  - eGFR
+  - GFR-EPI
+SODIUM:
+  - Nátrium
+  - Na
+POTASSIUM:
+  - Kálium
+  - K
+CHLORIDE:
+  - Klorid
+  - Cl
+CALCIUM:
+  - Kalcium
+  - Ca
+MAGNESIUM:
+  - Magnézium
+  - Mg
+PHOSPHATE:
+  - Foszfát
+CHOLESTEROL:
+  - Koleszterin
+  - KOL
+  - Cholesterol
+HDL:
+  - HDL
+  - HDL-koleszterin
+LDL:
+  - LDL
+  - LDL-koleszterin
+TRIGLYCERIDE:
+  - Triglicerid
+HBA1C:
+  - HbA1c
+  - Hemoglobin A1c
+INSULIN:
+  - Inzulin
+WBC:
+  - Fehérvérsejt
+  - FVS
+  - WBC
+RBC:
+  - Vörösvérsejt
+  - VVS
+  - RBC
+HEMOGLOBIN:
+  - Hemoglobin
+  - HGB
+  - Hb
+HEMATOCRIT:
+  - Hematokrit
+  - HCT
+PLATELET:
+  - Trombocita
+  - Thrombocita
+  - PLT
+MCV:
+  - MCV
+MCH:
+  - MCH
+MCHC:
+  - MCHC
+RDW:
+  - RDW
+NEUTROPHIL_PCT:
+  - Neutrofil %
+  - Neutrophil %
+LYMPHOCYTE_PCT:
+  - Limfocita %
+  - Lymphocyte %
+MONOCYTE_PCT:
+  - Monocita %
+  - Monocyte %
+EOSINOPHIL_PCT:
+  - Eozinofil %
+  - Eosinophil %
+BASOPHIL_PCT:
+  - Bazofil %
+  - Basophil %
+NEUTROPHIL_ABS:
+  - Neutrofil abszolut
+  - Neutrofil abszolút
+LYMPHOCYTE_ABS:
+  - Limfocita abszolut
+  - Limfocita abszolút
+IRON:
+  - Vas
+  - Szérum vas
+TRANSFERRIN:
+  - Transzferrin
+TSAT:
+  - Transzferrin szaturáció
+  - TSAT
+B12:
+  - B12
+  - B12-vitamin
+FOLATE:
+  - Folát
+  - Folsav
+ESR:
+  - Süllyedés
+  - We

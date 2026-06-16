@@ -1,0 +1,57 @@
+Pajzsmirigy:
+  - TSH
+  - FT4
+  - FT3
+Vitamin / vas:
+  - D_VITAMIN
+  - FERRITIN
+  - IRON
+  - TRANSFERRIN
+  - TSAT
+  - B12
+  - FOLATE
+Gyulladás:
+  - CRP
+  - ESR
+Vérkép:
+  - WBC
+  - RBC
+  - HEMOGLOBIN
+  - HEMATOCRIT
+  - PLATELET
+  - MCV
+  - MCH
+  - MCHC
+  - RDW
+  - NEUTROPHIL_PCT
+  - LYMPHOCYTE_PCT
+  - MONOCYTE_PCT
+  - EOSINOPHIL_PCT
+  - BASOPHIL_PCT
+  - NEUTROPHIL_ABS
+  - LYMPHOCYTE_ABS
+Máj:
+  - AST_GOT
+  - ALT_GPT
+  - GGT
+  - ALP
+  - BILIRUBIN_TOTAL
+  - BILIRUBIN_DIRECT
+Vese / elektrolit:
+  - KREATININ
+  - EGFR
+  - UREA
+  - SODIUM
+  - POTASSIUM
+  - CHLORIDE
+  - CALCIUM
+  - MAGNESIUM
+  - PHOSPHATE
+Anyagcsere / lipid:
+  - GLUCOSE
+  - HBA1C
+  - INSULIN
+  - CHOLESTEROL
+  - HDL
+  - LDL
+  - TRIGLYCERIDE

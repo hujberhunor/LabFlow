@@ -2,13 +2,16 @@ from __future__ import annotations
 
 from html import escape
 from pathlib import Path
+import re
 
 import pandas as pd
 import plotly.graph_objects as go
+import yaml
 from plotly.subplots import make_subplots
 
 
 THYROID_KEYS = ["TSH", "FT4", "FT3"]
+REF_LINE = {"dash": "dash", "width": 2.4, "color": "rgba(220, 80, 80, 0.92)"}
 
 
 def make_interactive_plot(clean_csv: Path, html_path: Path, medications_csv: Path | None = None) -> None:
@@ -28,11 +31,21 @@ def make_interactive_plot(clean_csv: Path, html_path: Path, medications_csv: Pat
         return
 
     medication_df = _prepare_medication_df(medications_csv)
+    test_groups = _load_test_groups(Path("config/test_groups.yml"))
     single_fig = _single_lab_figure(df)
     all_labs_fig = _all_labs_panel_figure(df)
+    group_figs = _group_figures(df, test_groups)
     thyroid_fig = _thyroid_panel_figure(df, medication_df)
     quality_html = _quality_panel(raw_df, df, medication_df)
-    html_path.write_text(_page_html(single_fig, all_labs_fig, thyroid_fig, quality_html), encoding="utf-8")
+    html_path.write_text(_page_html(single_fig, all_labs_fig, group_figs, thyroid_fig, quality_html), encoding="utf-8")
+
+
+def _load_test_groups(path: Path) -> dict[str, list[str]]:
+    if not path.exists():
+        return {}
+    with path.open("r", encoding="utf-8") as handle:
+        data = yaml.safe_load(handle) or {}
+    return {str(label): [str(item) for item in keys] for label, keys in data.items()}
 
 
 def _prepare_plot_df(df: pd.DataFrame) -> pd.DataFrame:
@@ -63,6 +76,7 @@ def _prepare_plot_df(df: pd.DataFrame) -> pd.DataFrame:
         first["raw_line"] = _first_nonempty(group["raw_line"])
         first["flag"] = _first_nonempty(group["flag"])
         first["note"] = _combine_notes(group["note"])
+        first["season"] = _season_label(first["date"])
         rows.append(first.to_dict())
 
     deduped = pd.DataFrame(rows)
@@ -91,6 +105,7 @@ def _prepare_medication_df(medications_csv: Path | None) -> pd.DataFrame:
         first["source_file"] = "; ".join(sorted(set(group["source_file"])))
         first["source_count"] = len(set(group["source_file"]))
         first["raw_line"] = _first_nonempty(group["raw_line"])
+        first["season"] = _season_label(first["date"])
         rows.append(first.to_dict())
     return pd.DataFrame(rows).sort_values("date")
 
@@ -158,6 +173,23 @@ def _single_lab_figure(df: pd.DataFrame) -> go.Figure:
 
 def _all_labs_panel_figure(df: pd.DataFrame) -> go.Figure:
     keys = sorted(key for key in set(df["test_key"]) if key)
+    return _multi_lab_panel_figure(df, keys, "Összes labor idősor")
+
+
+def _group_figures(df: pd.DataFrame, test_groups: dict[str, list[str]]) -> list[tuple[str, str, go.Figure]]:
+    figures: list[tuple[str, str, go.Figure]] = []
+    available = set(df["test_key"])
+    for label, keys in test_groups.items():
+        if label == "Pajzsmirigy":
+            continue
+        present_keys = [key for key in keys if key in available]
+        if not present_keys:
+            continue
+        figures.append((_safe_id(label), label, _multi_lab_panel_figure(df, present_keys, f"{label} panel")))
+    return figures
+
+
+def _multi_lab_panel_figure(df: pd.DataFrame, keys: list[str], title: str) -> go.Figure:
     if not keys:
         fig = go.Figure()
         fig.update_layout(title="Nincs megjeleníthető laboradat", template="plotly_white")
@@ -192,7 +224,7 @@ def _all_labs_panel_figure(df: pd.DataFrame) -> go.Figure:
         fig.update_yaxes(title_text=_axis_title(key_df), row=row_index, col=1)
 
     fig.update_layout(
-        title="Összes labor idősor",
+        title=title,
         template="plotly_white",
         hovermode="x unified",
         height=max(520, 220 * len(keys)),
@@ -304,7 +336,7 @@ def _add_reference_lines(fig: go.Figure, key_df: pd.DataFrame, row_index: int) -
             x=ref_df["date"],
             y=ref_df["ref_low"],
             mode="lines",
-            line={"dash": "dot", "width": 1, "color": "rgba(80, 120, 160, 0.55)"},
+            line=REF_LINE,
             name=f"{ref_df.iloc[0]['test_key']} ref alsó",
             hovertemplate="Referencia alsó: %{y}<extra></extra>",
             showlegend=False,
@@ -317,7 +349,7 @@ def _add_reference_lines(fig: go.Figure, key_df: pd.DataFrame, row_index: int) -
             x=ref_df["date"],
             y=ref_df["ref_high"],
             mode="lines",
-            line={"dash": "dot", "width": 1, "color": "rgba(80, 120, 160, 0.55)"},
+            line=REF_LINE,
             name=f"{ref_df.iloc[0]['test_key']} ref felső",
             hovertemplate="Referencia felső: %{y}<extra></extra>",
             showlegend=False,
@@ -383,7 +415,7 @@ def _reference_traces(group: pd.DataFrame, key: str) -> list[go.Scatter]:
             x=ref_df["date"],
             y=ref_df["ref_low"],
             mode="lines",
-            line={"dash": "dot", "width": 1, "color": "rgba(80, 120, 160, 0.55)"},
+            line=REF_LINE,
             name=f"{key} ref alsó",
             hovertemplate="Referencia alsó: %{y}<extra></extra>",
             showlegend=False,
@@ -392,7 +424,7 @@ def _reference_traces(group: pd.DataFrame, key: str) -> list[go.Scatter]:
             x=ref_df["date"],
             y=ref_df["ref_high"],
             mode="lines",
-            line={"dash": "dot", "width": 1, "color": "rgba(80, 120, 160, 0.55)"},
+            line=REF_LINE,
             name=f"{key} ref felső",
             hovertemplate="Referencia felső: %{y}<extra></extra>",
             showlegend=False,
@@ -411,6 +443,7 @@ def _hover_row(row: pd.Series) -> str:
     source_label = "Forrás" if source_count == 1 else f"Források ({source_count})"
     return (
         f"Dátum: {row.get('date').date()}<br>"
+        f"Évszak: {escape(str(row.get('season', '')))}<br>"
         f"Vizsgálat: {row.get('test_name')}<br>"
         f"Érték: {row.get('value_raw')} {unit}"
         f"{ref}<br>{source_label}: {escape(str(row.get('source_file', '')))}"
@@ -422,6 +455,7 @@ def _medication_hover_row(row: pd.Series) -> str:
     source_label = "Forrás" if source_count == 1 else f"Források ({source_count})"
     return (
         f"Dátum: {row.get('date').date()}<br>"
+        f"Évszak: {escape(str(row.get('season', '')))}<br>"
         f"Gyógyszer: {escape(str(row.get('medication', '')))}<br>"
         f"Adag: {escape(str(row.get('dose_schedule', '')))}<br>"
         f"Átlag: {row.get('avg_daily_dose')} µg/nap<br>"
@@ -429,9 +463,39 @@ def _medication_hover_row(row: pd.Series) -> str:
     )
 
 
-def _page_html(single_fig: go.Figure, all_labs_fig: go.Figure, thyroid_fig: go.Figure, quality_html: str) -> str:
+def _season_label(date_value: object) -> str:
+    date = pd.to_datetime(date_value, errors="coerce")
+    if pd.isna(date):
+        return ""
+    month = int(date.month)
+    if month in (12, 1, 2):
+        return "Tél"
+    if month in (3, 4, 5):
+        return "Tavasz"
+    if month in (6, 7, 8):
+        return "Nyár"
+    return "Ősz"
+
+
+def _page_html(
+    single_fig: go.Figure,
+    all_labs_fig: go.Figure,
+    group_figs: list[tuple[str, str, go.Figure]],
+    thyroid_fig: go.Figure,
+    quality_html: str,
+) -> str:
     single_html = single_fig.to_html(include_plotlyjs=True, full_html=False, div_id="single-lab-plot")
     all_labs_html = all_labs_fig.to_html(include_plotlyjs=False, full_html=False, div_id="all-labs-plot")
+    group_buttons = "\n".join(
+        f'    <button class="tab-button" data-tab="group-{escape(group_id)}">{escape(label)}</button>'
+        for group_id, label, _ in group_figs
+    )
+    group_panels = "\n".join(
+        f'    <section id="group-{escape(group_id)}" class="tab-panel">'
+        + fig.to_html(include_plotlyjs=False, full_html=False, div_id=f"group-plot-{group_id}")
+        + "</section>"
+        for group_id, _, fig in group_figs
+    )
     thyroid_html = thyroid_fig.to_html(include_plotlyjs=False, full_html=False, div_id="thyroid-panel-plot")
     return f"""<!doctype html>
 <html lang="hu">
@@ -450,6 +514,16 @@ def _page_html(single_fig: go.Figure, all_labs_fig: go.Figure, thyroid_fig: go.F
       --accent: #0f766e;
       --accent-soft: #e6f4f1;
     }}
+    body.dark {{
+      color-scheme: dark;
+      --bg: #111827;
+      --panel: #172033;
+      --line: #334155;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #5eead4;
+      --accent-soft: #123d3b;
+    }}
     body {{
       margin: 0;
       background: var(--bg);
@@ -460,6 +534,10 @@ def _page_html(single_fig: go.Figure, all_labs_fig: go.Figure, thyroid_fig: go.F
       padding: 18px 28px 10px;
       border-bottom: 1px solid var(--line);
       background: var(--panel);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
     }}
     h1 {{
       margin: 0;
@@ -473,6 +551,26 @@ def _page_html(single_fig: go.Figure, all_labs_fig: go.Figure, thyroid_fig: go.F
       padding: 12px 28px 0;
       background: var(--panel);
       border-bottom: 1px solid var(--line);
+    }}
+    .controls {{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }}
+    .control-button {{
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      padding: 8px 11px;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+    }}
+    .control-button.active {{
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
     }}
     .tab-button {{
       border: 1px solid transparent;
@@ -512,7 +610,7 @@ def _page_html(single_fig: go.Figure, all_labs_fig: go.Figure, thyroid_fig: go.F
     }}
     .metric {{
       border: 1px solid var(--line);
-      background: #fbfcfd;
+      background: var(--panel);
       padding: 14px;
     }}
     .metric span {{
@@ -568,22 +666,124 @@ def _page_html(single_fig: go.Figure, all_labs_fig: go.Figure, thyroid_fig: go.F
   </style>
 </head>
 <body>
-  <header><h1>LabFlow</h1></header>
+  <header>
+    <h1>LabFlow</h1>
+    <div class="controls">
+      <button id="theme-toggle" class="control-button" type="button">Dark mode</button>
+      <button id="season-toggle" class="control-button" type="button">Évszakok</button>
+    </div>
+  </header>
   <nav class="tabs" aria-label="Nézetek">
     <button class="tab-button active" data-tab="single">Egy laborérték</button>
     <button class="tab-button" data-tab="all">Összes labor</button>
+{group_buttons}
     <button class="tab-button" data-tab="thyroid">Pajzsmirigy panel</button>
     <button class="tab-button" data-tab="quality">Adatminőség</button>
   </nav>
   <main>
     <section id="single" class="tab-panel active">{single_html}</section>
     <section id="all" class="tab-panel">{all_labs_html}</section>
+{group_panels}
     <section id="thyroid" class="tab-panel">{thyroid_html}</section>
     <section id="quality" class="tab-panel quality">{quality_html}</section>
   </main>
   <script>
     const buttons = document.querySelectorAll(".tab-button");
     const panels = document.querySelectorAll(".tab-panel");
+    const themeToggle = document.getElementById("theme-toggle");
+    const seasonToggle = document.getElementById("season-toggle");
+    let darkMode = false;
+    let seasonsVisible = false;
+
+    function plots() {{
+      return Array.from(document.querySelectorAll(".plotly-graph-div"));
+    }}
+
+    function relayoutTheme() {{
+      const dark = {{
+        paper_bgcolor: "#172033",
+        plot_bgcolor: "#111827",
+        font: {{ color: "#e5e7eb" }},
+        gridcolor: "#334155",
+        linecolor: "#475569"
+      }};
+      const light = {{
+        paper_bgcolor: "#ffffff",
+        plot_bgcolor: "#ffffff",
+        font: {{ color: "#1f2937" }},
+        gridcolor: "#e5e7eb",
+        linecolor: "#d9dee7"
+      }};
+      plots().forEach((plot) => {{
+        const theme = darkMode ? dark : light;
+        const update = {{
+          paper_bgcolor: theme.paper_bgcolor,
+          plot_bgcolor: theme.plot_bgcolor,
+          font: theme.font
+        }};
+        Object.keys(plot.layout || {{}}).forEach((key) => {{
+          if (/^[xy]axis\\d*$/.test(key)) {{
+            update[`${{key}}.gridcolor`] = theme.gridcolor;
+            update[`${{key}}.linecolor`] = theme.linecolor;
+            update[`${{key}}.zerolinecolor`] = theme.gridcolor;
+          }}
+        }});
+        Plotly.relayout(plot, update);
+      }});
+    }}
+
+    function collectDateRange(plot) {{
+      const times = [];
+      (plot.data || []).forEach((trace) => {{
+        (trace.x || []).forEach((value) => {{
+          const time = new Date(value).getTime();
+          if (!Number.isNaN(time)) times.push(time);
+        }});
+      }});
+      if (!times.length) return null;
+      return [new Date(Math.min(...times)), new Date(Math.max(...times))];
+    }}
+
+    function seasonShapes(plot) {{
+      const range = collectDateRange(plot);
+      if (!range) return [];
+      const startYear = range[0].getFullYear() - 1;
+      const endYear = range[1].getFullYear() + 1;
+      const seasons = [
+        ["Tél", 0, 0, 3, "rgba(96, 165, 250, 0.14)"],
+        ["Tavasz", 2, 1, 5, "rgba(74, 222, 128, 0.12)"],
+        ["Nyár", 5, 1, 8, "rgba(250, 204, 21, 0.13)"],
+        ["Ősz", 8, 1, 11, "rgba(251, 146, 60, 0.13)"]
+      ];
+      const shapes = [];
+      for (let year = startYear; year <= endYear; year += 1) {{
+        seasons.forEach((season) => {{
+          const x0 = new Date(year, season[1], season[2]);
+          const x1 = new Date(year, season[3], 0);
+          if (x1 < range[0] || x0 > range[1]) return;
+          shapes.push({{
+            type: "rect",
+            xref: "x",
+            yref: "paper",
+            x0: x0.toISOString(),
+            x1: x1.toISOString(),
+            y0: 0,
+            y1: 1,
+            fillcolor: season[4],
+            line: {{ width: 0 }},
+            layer: "below"
+          }});
+        }});
+      }}
+      return shapes;
+    }}
+
+    function relayoutSeasons() {{
+      plots().forEach((plot) => {{
+        Plotly.relayout(plot, {{ shapes: seasonsVisible ? seasonShapes(plot) : [] }});
+      }});
+    }}
+
     buttons.forEach((button) => {{
       button.addEventListener("click", () => {{
         buttons.forEach((item) => item.classList.remove("active"));
@@ -592,7 +792,19 @@ def _page_html(single_fig: go.Figure, all_labs_fig: go.Figure, thyroid_fig: go.F
         const panel = document.getElementById(button.dataset.tab);
         panel.classList.add("active");
         panel.querySelectorAll(".plotly-graph-div").forEach((plot) => Plotly.Plots.resize(plot));
+        if (seasonsVisible) relayoutSeasons();
       }});
+    }});
+    themeToggle.addEventListener("click", () => {{
+      darkMode = !darkMode;
+      document.body.classList.toggle("dark", darkMode);
+      themeToggle.classList.toggle("active", darkMode);
+      relayoutTheme();
+    }});
+    seasonToggle.addEventListener("click", () => {{
+      seasonsVisible = !seasonsVisible;
+      seasonToggle.classList.toggle("active", seasonsVisible);
+      relayoutSeasons();
     }});
   </script>
 </body>
@@ -609,6 +821,11 @@ def _first_nonempty(series: pd.Series) -> str:
 def _combine_notes(series: pd.Series) -> str:
     notes = sorted(set(str(value).strip() for value in series if str(value).strip()))
     return "; ".join(notes)
+
+
+def _safe_id(label: str) -> str:
+    safe = re.sub(r"[^0-9A-Za-z]+", "-", label).strip("-").lower()
+    return safe or "group"
 
 
 def _empty_html(message: str) -> str:

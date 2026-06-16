@@ -19,8 +19,8 @@ LabFlow egy teljesen lokálisan futó, Podman-konténeres Python pipeline labor 
 ├── requirements.txt
 ├── input/pdf/
 ├── output/text/
-├── output/plots/
 ├── config/test_aliases.yml
+├── config/test_groups.yml
 └── src/
 ```
 
@@ -40,8 +40,10 @@ A script felépíti a `labflow:local` Podman image-et, ha még nem létezik, maj
 - `output/text/*.txt`: PDF-enként kinyert nyers szöveg.
 - `output/labs_raw.csv`: nyersen felismert laborrekordok.
 - `output/labs_clean.csv`: normalizált laborrekordok.
+- `output/medications.csv`: ambulánslapokból kinyert pajzsmirigy-gyógyszeradagok.
+- `output/model_training_dataset.csv`: időrendbe rendezett, modell-tanításhoz előkészített tábla.
 - `output/review.csv`: bizonytalan, ismeretlen vagy hibásan feldolgozható sorok.
-- `output/labs_interactive.html`: interaktív grafikon, böngészőben közvetlenül megnyitható.
+- `output/labs_interactive.html`: interaktív grafikon, böngészőben közvetlenül megnyitható. Tartalmaz egyedi labor-idősorokat, összesített nézetet, pajzsmirigy-panelt, tematikus tabokat, gyógyszeradag-idősort, dark mode-ot és évszakos sávokat.
 
 ## Vizsgálatnevek bővítése
 
@@ -56,9 +58,33 @@ TSH:
 
 A bal oldali kulcs lesz a normalizált `test_key`, a lista elemei pedig azok a nevek, amelyekre a parser figyel.
 
-## Gyógyszerek későbbi hozzáadása
+## Vizsgálatcsoportok bővítése
 
-Az első verzió nem ismer fel gyógyszereket automatikusan. Később érdemes egy külön kézi CSV-t bevezetni például `input/medications.csv` néven ilyen mezőkkel: `start_date`, `end_date`, `name`, `dose`, `note`. A Plotly grafikon ezután kiegészíthető függőleges sávokkal vagy annotációkkal.
+A dashboard tematikus tabjait a `config/test_groups.yml` fájl vezérli. Egy csoporthoz több normalizált `test_key` adható meg:
+
+```yaml
+Pajzsmirigy:
+  - TSH
+  - FT4
+  - FT3
+```
+
+Csak azok a csoportok jelennek meg a HTML-ben, amelyekhez ténylegesen van adat.
+
+## Gyógyszeradatok
+
+A pipeline megpróbálja az ambulánslapok szövegéből kinyerni a pajzsmirigy-gyógyszer adagolását. Kezeli az olyan váltott napi adagokat is, mint például `150/150/175`, és ezekhez átlagos napi dózist is számol. Ha egy ambulánslapon szerepel gyógyszer, de a dózis nem értelmezhető megbízhatóan, az adat a `TODO` jelzéssel kerül a `output/medications.csv` fájlba.
+
+## Modell-tanítás előkészítése
+
+A `output/model_training_dataset.csv` egy későbbi, lokálisan tanítható modellhez készült bemeneti tábla. Sorai labor-dátumokhoz tartoznak, oszlopai többek között:
+
+- normalizált laborértékek `lab_...` oszlopokban,
+- évszak,
+- utolsó ismert pajzsmirigy-gyógyszeradag,
+- következő ismert TSH érték (`next_tsh`) és az addig eltelt napok száma.
+
+Ez még nem diagnosztikai vagy terápiás modell, csak auditálható adat-előkészítés. A gyógyszer- vagy TSH-jóslást csak külön validációval, lokálisan és óvatosan érdemes ráépíteni.
 
 ## Megjegyzések
 

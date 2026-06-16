@@ -63,7 +63,7 @@ def parse_medications(text: str, source_file: str, doc_type: str) -> list[Medica
         if not MEDICATION_RE.search(line):
             continue
 
-        window = " ".join(part for part in lines[index : index + 2] if part)
+        window = " ".join(part for part in lines[max(0, index - 1) : index + 2] if part)
         medication = _medication_name(window)
         parsed = _parse_dose_window(window)
         if parsed:

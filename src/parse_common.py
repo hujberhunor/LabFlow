@@ -18,7 +18,6 @@ def parse_lab_lines(text: str, source_file: str, doc_type: str, aliases: dict[st
     records: list[LabRecord] = []
     review: list[dict[str, str]] = []
     document_date = find_date(text)
-    terms = sorted({term for values in aliases.values() for term in values} | set(aliases.keys()), key=len, reverse=True)
     lines = [compact_line(raw) for raw in text.splitlines()]
     consumed: set[int] = set()
 
@@ -28,7 +27,7 @@ def parse_lab_lines(text: str, source_file: str, doc_type: str, aliases: dict[st
 
     current_date = document_date
     for index, line in enumerate(lines):
-        if not line or not any(term.casefold() in line.casefold() for term in terms):
+        if not line or not _find_alias(line, aliases):
             continue
         line_date = find_date(line)
         if line_date:

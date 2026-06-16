@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 import pandas as pd
 
 from src.detect_doc_type import detect_doc_type
 from src.extract_text import extract_all_texts
 from src.make_plot import make_interactive_plot
+from src.make_ml_dataset import make_model_training_dataset
 from src.normalize_labs import load_aliases, normalize_records
 from src.parse_medications import MEDICATION_FIELDS, parse_medications
 from src.parse_ambulatory_text import parse as parse_ambulatory
@@ -65,6 +67,11 @@ def main() -> None:
 
     medication_df = pd.DataFrame([record.to_dict() for record in medication_records], columns=MEDICATION_FIELDS)
     medication_df.to_csv(output_dir / "medications.csv", index=False)
+    make_model_training_dataset(
+        output_dir / "labs_clean.csv",
+        output_dir / "medications.csv",
+        output_dir / "model_training_dataset.csv",
+    )
 
     make_interactive_plot(
         output_dir / "labs_clean.csv",
@@ -76,18 +83,21 @@ def main() -> None:
     print(f"Extracted lab records: {len(records)}")
     print(f"Medication rows: {len(medication_records)}")
     print(f"Review rows: {len(review)}")
-    print("Wrote output/labs_clean.csv and output/labs_interactive.html")
+    print("Wrote output/labs_clean.csv, output/model_training_dataset.csv and output/labs_interactive.html")
 
 
 def _unknown_review_rows(source_file: str, doc_type: str, text: str, aliases: dict[str, list[str]]) -> list[dict[str, str]]:
-    terms = {key.casefold() for key in aliases}
-    for values in aliases.values():
-        terms.update(value.casefold() for value in values)
+    terms = sorted(
+        {key for key in aliases} | {value for values in aliases.values() for value in values},
+        key=len,
+        reverse=True,
+    )
+    alias_re = re.compile("|".join(r"(?<!\w)" + re.escape(term) + r"(?!\w)" for term in terms), flags=re.IGNORECASE)
 
     rows: list[dict[str, str]] = []
     for line in text.splitlines():
         clean = " ".join(line.split())
-        if clean and any(term in clean.casefold() for term in terms):
+        if clean and alias_re.search(clean):
             rows.append(
                 {
                     "source_file": source_file,
